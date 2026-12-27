@@ -21,6 +21,20 @@ def test_large_and_chunked_bodies_are_refused(guest):
     assert guest.post("/api/auth/login", content=iter([b"{}"])).status_code == 411
 
 
+def test_wrong_input_is_not_echoed(guest):
+    response = guest.post("/api/auth/login", json={"username": ["ani"], "password": "rahasia-sekali"})
+    assert response.status_code == 422 and "rahasia-sekali" not in response.text
+    assert set(response.json()["detail"][0]) == {"loc", "msg", "type"}
+    response = guest.post("/api/auth/register", json={"username": "ani", "password": "rahasia"})
+    assert response.status_code == 422 and "rahasia" not in response.text
+
+
+def test_broken_characters_are_refused(guest):
+    for body in (b'{"username": "a\\ud800b", "password": "x"}', b'{"username": "ani", "password": "\\ud800"}'):
+        response = guest.post("/api/auth/login", content=body, headers={"Content-Type": "application/json"})
+        assert response.status_code == 422
+
+
 def test_security_headers_on_success_and_refusal(app, guest):
     for response in (guest.get("/api/health"), TestClient(app).post("/api/jobs")):
         assert "default-src 'self'" in response.headers["content-security-policy"]

@@ -1,5 +1,6 @@
 """Pemeriksaan yang berlaku untuk semua permintaan."""
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -39,6 +40,11 @@ def install(app: FastAPI, allowed_hosts: tuple[str, ...]) -> None:
         if request.url.path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"
         return response
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(_request: Request, error: RequestValidationError) -> JSONResponse:
+        # Nilai yang salah tidak dikirim balik, karena bisa berupa kata sandi atau karakter yang tidak sah.
+        return JSONResponse({"detail": [{k: e[k] for k in ("loc", "msg", "type")} for e in error.errors()]}, 422)
 
     # Mencegah DNS rebinding: situs lain yang mengarahkan domainnya ke 127.0.0.1 akan ditolak.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(allowed_hosts))

@@ -9,6 +9,7 @@ if [ ! -d backend/.venv ]; then
 fi
 [ -d frontend/node_modules ] || npm --prefix frontend ci
 
-trap 'kill 0' EXIT
+# Diberi jeda, karena dua sinyal yang beruntun kadang membuat pengawas uvicorn macet.
+trap 'sleep 1; kill 0' EXIT
 (cd backend && .venv/bin/uvicorn app.main:create_app --factory --reload) &
 npm --prefix frontend run dev
